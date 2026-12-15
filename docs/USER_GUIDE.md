@@ -709,14 +709,18 @@ sounding at once, with a heavy send effect, can fill it.
   taking over 90% of their time (a few in a row: one busy block alone, when
   several notes start together, is not an overload), the guard steps in, one
   step every 8 ms:
-  1. **first, a DX, LXR or ACHORD track drops to 32 kHz** - the one costing
-     the most. It keeps playing, at the same pitch and length; only its top
-     end goes (above about 14-16 kHz), and the change is seamless, without a
-     click. That saves about 28% of an LXR track, 15-18% of an ACHORD track
-     and 14% of a DX track. It goes back to full rate when it falls silent,
+  1. **first, a DX, LXR, ACHORD, VA or PLAITS track drops to a lower rate**
+     - the one costing the most. DX, LXR, ACHORD and VA go to 32 kHz;
+     PLAITS' WSHP, FM and PD engines go from 96 to 48 kHz (its other
+     engines already run at 48 kHz and are left alone). It keeps playing, at
+     the same pitch and length; only its top end goes (above about 14-16
+     kHz; PLAITS keeps up to 20 kHz), and the change is seamless, without a
+     click. That saves about 28% of an LXR track, 30-44% of a VA track,
+     about 40% of PLAITS' WSHP, FM or PD, 15-18% of an ACHORD track and 14%
+     of a DX track. It goes back to full rate when it falls silent,
      or one track a second once the load has stayed low (an ACHORD track
      waits for its next trig to go back, so a held chord stays smooth).
-  2. **only when no DX, LXR or ACHORD track is left to slow**, it ends one note
+  2. **only when no track is left to slow**, it ends one note
      early: of the new machines' notes still sounding (VA, the VA drums,
      PLAITS, DX, LXR, ACHORD), the one that started longest ago, never one under
      16 ms old. It fades out over 10 ms, and its track then costs nothing

@@ -214,8 +214,18 @@ gb_slow:
     beqs    1f
     cmpil   #AC_MACH,%d0
     beqs    1f
-    moveq   #0,%d0
+    cmpil   #VA_MACH,%d0
+    beqs    1f
+    cmpil   #MI_MACH,%d0
+    beqs    2f
+0:  moveq   #0,%d0
     rts
+2:  lea.l   mi_eng,%a0            | PLAITS: only its 96 kHz engines (mi_hok)
+    movel   %a0@(0,%d4:l:4),%d0
+    bmis    0b                    | no engine yet
+    lea.l   mi_hok,%a0
+    tstb    %a0@(0,%d0:l)
+    beqs    0b
 1:  moveq   #1,%d0
     rts
 

@@ -110,11 +110,17 @@ class TChoose(Base):
         self.hot()
         self.assertEqual((self.eco(), self.mask()), (1 << 2, 0))
 
+    def test_va_slows_before_a_note_ends(self):
+        self.sounding(2, VA, 300)
+        self.sounding(3, DRUM, 900)
+        self.hot()
+        self.assertEqual((self.eco(), self.mask()), (1 << 2, 0))
+
     def test_the_oldest_new_note_ends(self):
         self.sounding(0, 3, 900)                      # a stock machine: never
         self.sounding(1, 6, 800)                      # the Sampler: never
-        self.sounding(2, VA, 300)
-        self.sounding(3, PLAITS, 400)
+        self.sounding(2, DRUM, 300)                   # (VA and PLAITS' 96 kHz engines slow first:
+        self.sounding(3, PLAITS, 400)                 #  this PLAITS has no engine yet)
         self.sounding(4, DRUM, 100)
         self.e.w32(self.e.arr('trk_mach', 5), VA)     # silent: never
         self.e.w32(self.e.arr('gd_age', 5), 5000)
@@ -123,7 +129,7 @@ class TChoose(Base):
         self.assertEqual(self.e.r32(self.s['gd_cool']), GD_COOL)
 
     def test_fresh_notes_stay(self):
-        self.sounding(2, VA, GD_AGE - GD_HOT - 1)     # GD_AGE - 1 after the streak
+        self.sounding(2, DRUM, GD_AGE - GD_HOT - 1)   # GD_AGE - 1 after the streak
         self.hot()
         self.assertEqual(self.mask(), 0)
         self.block(99)                                # now GD_AGE
@@ -153,7 +159,7 @@ class TChoose(Base):
         for _ in range(20):
             self.block(60)
         self.assertEqual(self.eco(), 1 << 4)
-        self.e.w32(self.e.arr('trk_mach', 4), VA)     # no longer an LXR: back
+        self.e.w32(self.e.arr('trk_mach', 4), DRUM)   # no longer one it can slow: back
         self.block(60)
         self.assertEqual(self.eco(), 0)
 
@@ -446,3 +452,138 @@ class TRate32(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TRateLow(unittest.TestCase):
+    """The guard's lower rate for the 96 kHz renders: VA at 32 kHz (va_eco_out), PLAITS' WSHP, FM and PD at 48
+    kHz (mi_half_out). The same pitch and level, no click when the rate changes, cheaper; PLAITS' other engines are
+    never slowed."""
+    @staticmethod
+    def peak(x, lo=50, hi=4000, fs=96000):
+        x = (x - x.mean()) * np.hanning(len(x))
+        s = np.abs(np.fft.rfft(x, 1 << 19))
+        f = np.fft.rfftfreq(1 << 19, 1 / fs)
+        m = (f > lo) & (f < hi)
+        k = np.flatnonzero(m)[np.argmax(s[m])]
+        a, b, c = np.log(s[k - 1:k + 2] + 1e-9)
+        return float(f[k] + (a - c) / (2 * (a - 2 * b + c)) * (f[1] - f[0]))
+
+    @staticmethod
+    def lowpass(x):
+        """what the stock decimator keeps: below ~12 kHz (a moving average over 4 samples at 96 kHz)"""
+        return np.convolve(x, np.ones(4) / 4, mode='same')
+
+    # ---- VA ----
+    def va(self, eco, words, n=200, switch=None, step=0x10000):
+        import test_va as V
+        e = V.emu()
+        V.set_va_words(e, 0, *words)
+        e.run('va_params', regs={D[2]: 0, A[2]: V.td(0)})
+        out = []
+        for blk in range(n):
+            on = eco if switch is None or blk < switch else 1 - eco
+            e.w32(e.sym['gd_eco'], on)
+            e.run('va_fill', stack=[0, step])
+            out += [e.rs32(e.sym['sampler_buf'] + 32 + 4 * i) >> 15 for i in range(64)]
+        return np.array(out, dtype=float), e
+
+    WORDS = {'saw+saw': (0, 0, 70 << 8, 64 << 8), 'sqr+tri': (64 << 8, 127 << 8, 90 << 8, 64 << 8),
+             'saw alone': (0, 0, 64 << 8, 0)}
+
+    def test_va_same_pitch_and_level(self):
+        for name, w in self.WORDS.items():
+            for step in (0x10000, 0x30000):
+                a, _ = self.va(0, w, step=step)
+                b, _ = self.va(1, w, step=step)
+                fa, fb = self.peak(a[6400:]), self.peak(b[6400:])
+                self.assertLess(abs(1200 * np.log2(fb / fa)), 3, (name, step))
+                la, lb = self.lowpass(a[6400:]), self.lowpass(b[6400:])
+                db = 20 * np.log10(np.sqrt((lb ** 2).mean()) / np.sqrt((la ** 2).mean()))
+                self.assertLess(abs(db), 1.0, (name, step, db))
+
+    def test_va_no_click_either_way(self):
+        for name, w in self.WORDS.items():
+            for eco in (0, 1):
+                x, _ = self.va(eco, w, n=300, switch=150)
+                x = self.lowpass(x)
+                self.assertLess(TRate32.jump(x, 150 * 64), 1.5, (name, eco))
+
+    def test_va_cheaper(self):
+        import test_va as V
+        for name, w in self.WORDS.items():
+            cost = []
+            for eco in (0, 1):
+                e = V.emu()
+                V.set_va_words(e, 0, *w)
+                e.run('va_params', regs={D[2]: 0, A[2]: V.td(0)})
+                e.w32(e.sym['gd_eco'], eco)
+                cost.append(max(e.count_instructions('va_fill', RET, stack=[0, 0x10000]) for _ in range(4)))
+            if os.environ.get('VA_TEST_VERBOSE'):
+                print('\n  VA %s: %d at 96 kHz, %d at 32 kHz' % (name, *cost))
+            self.assertLess(cost[1], 0.75 * cost[0], name)
+
+    # ---- PLAITS ----
+    ENG = {0: 'WSHP', 1: 'FM', 4: 'PD'}     # (CHIP is cheaper than the spreading)
+
+    def mi(self, eng, eco, n=200, switch=None, dial=(16384, 12000, 8000)):
+        import test_plaits as P
+        e = P.emu()
+        P.dials(e, 0, eng, *dial)
+        e.w8(e.sym['dr_trig'], 1)
+        out = []
+        for blk in range(n):
+            on = eco if switch is None or blk < switch else 1 - eco
+            e.w32(e.sym['gd_eco'], on)
+            e.run('mi_fill', stack=[0, P.STEP1, P.MI])
+            out += [e.rs32(e.sym['sampler_buf'] + 32 + 4 * i) >> 15 for i in range(64)]
+        return np.array(out, dtype=float), e
+
+    def test_plaits_same_pitch_and_level(self):
+        for eng, name in self.ENG.items():
+            a, _ = self.mi(eng, 0)
+            b, _ = self.mi(eng, 1)
+            fa, fb = self.peak(a[6400:]), self.peak(b[6400:])
+            self.assertLess(abs(1200 * np.log2(fb / fa)), 3, name)
+            la, lb = self.lowpass(a[6400:]), self.lowpass(b[6400:])
+            db = 20 * np.log10(np.sqrt((lb ** 2).mean()) / np.sqrt((la ** 2).mean()))
+            self.assertLess(abs(db), 1.5, (name, db))
+
+    def test_plaits_no_click_either_way(self):
+        for eng, name in self.ENG.items():
+            if eng == 5:
+                continue                     # CHIP: a hard square, every edge is a "click"
+            for eco in (0, 1):
+                x, _ = self.mi(eng, eco, n=300, switch=150)
+                self.assertLess(TRate32.jump(self.lowpass(x), 150 * 64), 1.5, (name, eco))
+
+    def test_plaits_cheaper_and_others_untouched(self):
+        import test_plaits as P
+        for eng in range(10):
+            cost = []
+            outs = []
+            for eco in (0, 1):
+                e = P.emu()
+                P.dials(e, 0, eng, 16384, 12000, 8000)
+                e.w8(e.sym['dr_trig'], 1)
+                e.w32(e.sym['gd_eco'], eco)
+                cost.append(max(e.count_instructions('mi_fill', RET, stack=[0, P.STEP1, P.MI]) for _ in range(4)))
+                outs.append([e.r32(e.sym['sampler_buf'] + 32 + 4 * i) for i in range(64)])
+            if os.environ.get('VA_TEST_VERBOSE'):
+                print('\n  PLAITS engine %d: %d at its rate, %d slowed' % (eng, *cost))
+            if eng in self.ENG:
+                self.assertLess(cost[1], 0.65 * cost[0], eng)
+            else:
+                self.assertEqual(outs[0], outs[1], eng)       # the 48 kHz engines are left as they are
+
+    def test_guard_slows_va_and_plaits_96k_engines_only(self):
+        e = Emu()
+        s = e.sym
+        for t, m in enumerate([VA, PLAITS, PLAITS, DRUM, 0, 6]):
+            e.w32(s['trk_mach'] + 4 * t, m)
+        e.w32(s['mi_eng'] + 4, 1)            # FM: may
+        e.w32(s['mi_eng'] + 8, 7)            # MODL: already 48 kHz
+        got = []
+        for t in range(6):
+            e.run('gb_slow', regs={D[4]: t})
+            got.append(e.d(0))
+        self.assertEqual(got, [1, 1, 0, 0, 0, 0])

@@ -337,17 +337,43 @@ mf_same:
     moveb   %a0@(0,%d6:l),%d7     | d7 = a new note this block
     clrb    %a0@(0,%d6:l)
     moveq   #63,%d1
-    movel   %d1,%sp@(MI_CNT)
+    clrl    mi_half
+    | the CPU guard's lower rate (guard.inc: gd_eco): the 96 kHz engines with
+    | nothing tied to the rate but the note (WSHP, FM, PD: mi_hok) run
+    | at 48 kHz - 32 samples at twice the increment, spread to the window's
+    | 64 by mi_half_out (src/lxr/eco_rs.c)
+    movel   gd_eco,%d4
+    btst    %d6,%d4
+    beqs    1f
+    lea.l   mi_hok,%a0
+    tstb    %a0@(0,%d0:l)
+    beqs    1f
+    moveq   #1,%d4
+    movel   %d4,mi_half
+    addl    %d3,%d3
+    moveq   #31,%d1
+1:  movel   %d1,%sp@(MI_CNT)
     lea.l   sampler_buf+32,%a3
     lea.l   mi_etab,%a0
     movel   %a0@(0,%d0:l:4),%a0
     jmp     %a0@
 
 mi_out:
+    pea     sampler_buf+32
+    movel   %sp@(MI_TRK+4),%sp@-
+    tstl    mi_half
+    beqs    1f
+    jsr     mi_half_out           | 48 kHz: the 32 samples to the window's 64
+    bras    2f
+1:  jsr     mi_half_keep          | 96 kHz: where a 48 kHz block carries on from
+2:  addql   #8,%sp
     moveml  %sp@(64),%d2-%d7/%a2-%a5
     lea.l   %sp@(104),%sp
     rts
 
+    .globl  mi_hok, mi_eng
+mi_half:    .long 0               | this block runs at 48 kHz (mi_fill)
+mi_hok:     .byte 1, 1, 0, 0, 1, 0, 0, 0, 0, 0   | engines that may (guard.inc)
     .align 2
 mi_etab:
     .long   mi_ws_e, mi_fm_e, mi_sw_e, mi_gr_e, mi_pd_e

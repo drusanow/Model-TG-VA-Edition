@@ -119,7 +119,23 @@ GD_COOL (12) blocks, so the load is measured again first:
    track every GD_CALM (1,500 blocks, 1 s) of load under GD_LO (70%) - an
    ACHORD track at its next trig (`ac_fill`: going back mid-note, the waves'
    edges show the resampling's change of spacing; going down is clean).
-2. **Ending a note**, only when no DX, LXR or ACHORD track is left to slow: of the
+   **VA and PLAITS** fill the Sampler's 64-sample window at 96 kHz. VA at
+   32 kHz renders `va_eco_n` samples (21 or 22) at three times the
+   increments; `va_eco_out` (eco_rs.c) makes them the 64 by linear
+   interpolation in exact thirds, one 32 kHz sample late, and `va_eco_keep`
+   keeps where a 32 kHz block would start from, so either change carries on
+   from the same place: 3,000-3,300 -> 1,760-1,860 instructions a block with
+   both oscillators (-41 to -44%), 2,030 -> 1,430 with one (-30%). PLAITS'
+   WSHP, FM and PD (`mi_hok`; nothing in them is tied to the rate but the
+   note) render 32 samples at twice the increment, spread to 64 by
+   `mi_half_out` (each pair the sample and its midpoint with the one before):
+   ~3,900-5,100 -> ~2,450-3,050 (-37 to -40%). GRAN keeps its rate (its DC
+   blocker and windows are per sample), CHIP too (it is cheaper than the
+   spreading), and NOIS, SWRM, MODL, PART and STRG already run at 48 kHz.
+   `tests/test_guard.py` TRateLow: pitch within 3 cents, level within 1-1.5
+   dB (below 12 kHz), no click either way, cheaper; the other engines' output
+   unchanged.
+2. **Ending a note**, only when no track is left to slow: of the
    new machines' tracks (trk_mach >= VA_MACH) that are sounding (not
    `sv_idle`, not faded by a mute), the one whose note started longest ago
    (`gd_age`, at least GD_AGE = 24 blocks): its bit in `gd_mask`. MUT's

@@ -210,6 +210,23 @@ vf_st:
     swap    %d0
     mulsl   %d1,%d0
     addl    %d0,%d4
+    | ---- the rate: 96 kHz, or 32 kHz when the CPU guard asks (guard.inc:
+    | gd_eco): va_eco_n samples (21 or 22) at three times the increments,
+    | made the window's 64 by va_eco_out (src/lxr/eco_rs.c)
+    moveq   #64,%d0
+    movel   gd_eco,%d1
+    btst    %d6,%d1
+    beqs    1f
+    movel   %d6,%sp@-
+    jsr     va_eco_n
+    addql   #4,%sp
+    movel   %d3,%d1
+    addl    %d1,%d3
+    addl    %d1,%d3               | x 3
+    movel   %d4,%d1
+    addl    %d1,%d4
+    addl    %d1,%d4
+1:  movel   %d0,va_n
     movel   %d4,%sp@              | OSC 2's increment, parked
     | ---- the phases: wv_ph's three longs a track, [0] and [1] ours
     movel   %sp@(4),%d6
@@ -232,7 +249,8 @@ vf_st:
 vf_notrig:
     | ---- clear the accumulator (wave_fill's gran_acc: 64 longs)
     lea.l   gran_acc,%a0
-    moveq   #63,%d0
+    movel   va_n,%d0              | the block's samples (64, or 21-22)
+    subql   #1,%d0
     moveq   #0,%d1
 vf_clr:
     movel   %d1,%a0@+
@@ -258,6 +276,17 @@ vf_clr:
     bsr     va_osc
     movel   %d2,%a2@(4)
     | ---- out: the weights sum to 256, so >> 8 is the mix, clamped, << 15
+    moveq   #64,%d0
+    cmpl    va_n,%d0
+    beqs    vf_full
+    pea     sampler_buf+32        | 32 kHz: the n samples to the window's 64
+    movel   va_n,%sp@-
+    pea     gran_acc
+    movel   %sp@(16),%sp@-        | the track
+    jsr     va_eco_out
+    lea.l   %sp@(16),%sp
+    braw    vf_done
+vf_full:
     lea.l   gran_acc,%a0
     lea.l   sampler_buf+32,%a1    | the render's window (decimated next)
     moveq   #63,%d1
@@ -277,6 +306,11 @@ vf_o2:
     movel   %d0,%a1@+
     subql   #1,%d1
     bpls    vf_o
+    pea     sampler_buf+32        | where a 32 kHz block would carry on from
+    movel   %sp@(8),%sp@-
+    jsr     va_eco_keep
+    addql   #8,%sp
+vf_done:
     moveml  %sp@(8),%d2-%d7/%a2-%a5
     lea.l   %sp@(48),%sp
     rts
@@ -315,7 +349,8 @@ va_osc:
     tstl    %d5
     bnes    vo_go
     movel   %d3,%d0               | weight 0: silent, so only move the phase
-    lsll    #6,%d0                | 64 samples on
+    movel   va_n,%d1
+    mulul   %d1,%d0               | the block's samples on
     addl    %d0,%d2
     rts
 vo_go:
@@ -328,7 +363,8 @@ vo_r:
     movel   #0x80000000,%d0
     divul   %d4,%d0
     movel   %d0,%d4               | d4 = R
-    moveq   #63,%d6
+    movel   va_n,%d6              | the block's samples (64, or 21-22 at 32 kHz)
+    subql   #1,%d6
     subql   #1,%d7
     bmiw    vo_saw
     beqw    vo_sqr
@@ -472,6 +508,7 @@ va_rat:    .long 65536,65536,65536,65536,65536,65536 | OSC 2 ratio, Q16
 va_mix:    .long 128,128,128,128,128,128 | OSC 2's weight, 0..256
 va_drift:  .space 6*2*4           | per track: OSC 1's and OSC 2's walks
 va_seed:   .long 0x6d2b79f5       | the drift's LCG
+va_n:      .long 64               | this block's samples (va_fill)
 | Written over sound +42..+48 (k = 11..14) when a track becomes a VA, by
 | mc_commit_hook: OSC1 saw, OSC2 saw, DTUN 68 (+7.9 cents), MIX 64 (even).
 va_defaults:

@@ -98,3 +98,101 @@ void eco_out(s32 track, s32 *buf, s32 n)
 	r->h[2] = x[n - 1];
 	r->h[3] = x[n];
 }
+
+/*
+ * The CPU guard's lower rate for the 96 kHz renders (VA, src/va_synth.inc; PLAITS' 96 kHz engines, src/plaits.inc).
+ * They fill the Sampler's 64-sample window at 96 kHz, which the stock decimator brings to 48.
+ *
+ * VA at 32 kHz: va_eco_n gives the samples to render (21 or 22), va_eco_out makes them the 64 at 96 kHz by linear
+ * interpolation. Exact in thirds: output j is at T + j thirds of an input sample, counted from a[0], the block before's
+ * second-last sample (a[1] its last, a[2..n+1] this block's); T cycles 2, 3, 4, so the voice runs one 32 kHz sample
+ * late. va_eco_keep, at 96 kHz, keeps the last two samples a 32 kHz block would start from, so a change of rate
+ * carries on from the same place.
+ *
+ * PLAITS at 48 kHz: the engine writes 32 samples into the window's first half; mi_half_out spreads them to 64 from the
+ * end, each output pair the midpoint with the sample before and the sample (as MODL's own spread does); mi_half_keep
+ * keeps the last sample at 96 kHz.
+ */
+typedef struct {
+	s32 h0, h1, t;                          /* the last two samples; the next output's place, thirds */
+} VaEco;
+static VaEco va_eco_[6] OVL;
+static s32 mi_half_h_[6] OVL;
+
+s32 va_eco_n(s32 track)
+{
+	VaEco *r = &va_eco_[track];
+	if (r->t < 2 || r->t > 4)
+		r->t = 3;
+	return (r->t + 63 + 2) / 3 - 1;
+}
+
+/* acc: n sums (Q8 x the 15-bit wave, as va_fill's) -> dst: 64 samples, held and << 15 as va_fill writes them. Each
+ * input interval a[k]..a[k+1] gives its outputs at 0, 1/3 and 2/3 of the way: no division a sample. */
+void va_eco_out(s32 track, const s32 *acc, s32 n, s32 *dst)
+{
+	VaEco *r = &va_eco_[track];
+	s32 a[34], i, k, f, *o = dst, *e = dst + 64;
+	a[0] = r->h0 << 15;
+	a[1] = r->h1 << 15;
+	for (i = 0; i < n; i++) {
+		s32 v = acc[i] >> 8;
+		if (v > 32767)
+			v = 32767;
+		if (v < -32767)
+			v = -32767;
+		a[2 + i] = v << 15;
+	}
+	k = r->t / 3;                                   /* t is 2, 3 or 4: k 0 or 1, once a block */
+	f = r->t - 3 * k;
+	{
+		s32 x = a[k], d3 = ((a[k + 1] >> 15) - (x >> 15)) * 10923;   /* a third of the step, << 15 */
+		if (f == 1)
+			*o++ = x + d3;
+		if (f)
+			*o++ = x + 2 * d3, k++;
+	}
+	while (e - o >= 3) {                            /* whole steps: three outputs each */
+		s32 x = a[k], d3 = ((a[k + 1] >> 15) - (x >> 15)) * 10923;
+		o[0] = x;
+		o[1] = x + d3;
+		o[2] = x + d3 + d3;
+		o += 3;
+		k++;
+	}
+	f = e - o;                                      /* 0, 1 or 2 left */
+	if (f) {
+		s32 x = a[k], d3 = ((a[k + 1] >> 15) - (x >> 15)) * 10923;
+		o[0] = x;
+		if (f == 2)
+			o[1] = x + d3;
+	}
+	r->t = 3 * k + f - 3 * n;                       /* the next output's place, from the new a[0] */
+	r->h0 = a[n] >> 15;
+	r->h1 = a[n + 1] >> 15;
+}
+
+void va_eco_keep(s32 track, const s32 *dst)
+{
+	VaEco *r = &va_eco_[track];
+	r->h0 = dst[60] >> 15;
+	r->h1 = dst[63] >> 15;
+	r->t = 3;
+}
+
+void mi_half_out(s32 track, s32 *w)
+{
+	s32 i, prev = mi_half_h_[track];
+	s32 last = w[31];
+	for (i = 31; i >= 0; i--) {
+		s32 s = w[i], b = i ? w[i - 1] : prev;
+		w[2 * i + 1] = s;
+		w[2 * i] = (s >> 1) + (b >> 1);
+	}
+	mi_half_h_[track] = last;
+}
+
+void mi_half_keep(s32 track, const s32 *w)
+{
+	mi_half_h_[track] = w[63];
+}
