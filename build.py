@@ -51,6 +51,9 @@ _ap.add_argument("--space-test", action="store_true",
 _ap.add_argument("--dx-own-sine", action="store_true",
                  help="DX reads its own 8192-entry sine table instead of the stock one in the "
                       "SRAM (src/dx.inc): a build for comparing the two on a Cycles")
+_ap.add_argument("--eco-always", action="store_true",
+                 help="a test build: every DX, LXR and ACHORD track renders at 32 kHz all the time "
+                      "(src/guard.inc), for measuring what that saves on a Cycles")
 _ap.add_argument("--assemble-only", action="store_true",
                  help="assemble, link and self-check src/ only - no stock firmware needed")
 args=_ap.parse_args()
@@ -94,6 +97,7 @@ assert BLOB>=CACHE_BASE, "nothing of ours may live below the first cache block"
 def _as(srcfile,tag):
     o=os.path.join(BUILD,f"_{tag}.o")
     subprocess.run([CROSS+"as","-march=cfv4e"]+(["--defsym","DX_OWN_SINE=1"] if args.dx_own_sine else [])
+                   +(["--defsym","ECO_ALWAYS=1"] if args.eco_always else [])
                    +["-o",o,srcfile],cwd=proto,check=True)
     return o
 _objs=[_as(src,"b"), _as("phase1.s","a"), _as("track_table.s","s"),
@@ -110,12 +114,25 @@ _ovl_vma=next(int(_l.split()[0],16) for _l in subprocess.run([CROSS+"nm",_objs[0
               capture_output=True,text=True,check=True).stdout.splitlines()
               if _l.split()[-1]=="ovl_vma")
 _lds=os.path.join(BUILD,"_b.ld")
+# The internal SRAM (64 KiB at 0x80000000, one cycle, no cache): stock CHORD's 30 wavetables sat at
+# 0x80001c5c..0x800074b4 (22) and 0x8000cac0..0x8000eae0 (8). boot_extra_hook moves them to the sample
+# region (CHT_BASE, model_tg.s) and points CHORD's table 0x40118594 at the copies (modded-cycles notes/28:
+# that table is their only way in), then copies `.section .sram` (hot render code) and `.sramd` (its
+# per-sample tables) in. Their load images follow the overlay's in the image.
+SRAM_C, SRAM_C_END = 0x80001c60, 0x800074b0
+SRAM_D, SRAM_D_END = 0x8000cac0, 0x8000eae0
 def _link(res_end):
     open(_lds,"w").write(f"""SECTIONS {{
   .text 0x{BLOB:x} : {{ *(.text) }}
   .ovl 0x{_ovl_vma:x} : AT(0x{BLOB:x} + ALIGN(SIZEOF(.text), 16))
       {{ ovl_start = .; *(.ovl) . = ALIGN(16); ovl_end = .; }}
   ovl_lma = LOADADDR(.ovl);
+  .sram 0x{SRAM_C:x} : AT(LOADADDR(.ovl) + SIZEOF(.ovl))
+      {{ sram_start = .; *(.sram) . = ALIGN(16); sram_end = .; }}
+  sram_lma = LOADADDR(.sram);
+  .sramd 0x{SRAM_D:x} : AT(LOADADDR(.sram) + SIZEOF(.sram))
+      {{ sramd_start = .; *(.sramd) . = ALIGN(16); sramd_end = .; }}
+  sramd_lma = LOADADDR(.sramd);
   res_size = SIZEOF(.text);
 }}
 """)
@@ -151,7 +168,12 @@ if args.space_test:
 OVL_VMA,OVL_LMA,OVL_SIZE=_rs['ovl_start'],_rs['ovl_lma'],_rs['ovl_end']-_rs['ovl_start']
 assert OVL_LMA==RES_END, (hex(OVL_LMA),hex(RES_END))
 assert OVL_SIZE<=_rs['ovl_max'], f"overlay {OVL_SIZE:,} B, over its {_rs['ovl_max']:,} B in the sample region"
-IMG_END=OVL_LMA+OVL_SIZE
+SRAMC_SIZE=_rs['sram_end']-_rs['sram_start']; SRAMD_SIZE=_rs['sramd_end']-_rs['sramd_start']
+assert _rs['sram_lma']==OVL_LMA+OVL_SIZE and _rs['sramd_lma']==_rs['sram_lma']+SRAMC_SIZE
+assert SRAM_C+SRAMC_SIZE<=SRAM_C_END, f"SRAM code {SRAMC_SIZE:,} B, over its {SRAM_C_END-SRAM_C:,} B"
+assert SRAM_D+SRAMD_SIZE<=SRAM_D_END, f"SRAM tables {SRAMD_SIZE:,} B, over their {SRAM_D_END-SRAM_D:,} B"
+print(f"  internal SRAM: code {SRAMC_SIZE:,} of {SRAM_C_END-SRAM_C:,} B, tables {SRAMD_SIZE:,} of {SRAM_D_END-SRAM_D:,} B")
+IMG_END=OVL_LMA+OVL_SIZE+SRAMC_SIZE+SRAMD_SIZE
 assert IMG_END<=IMG_LIMIT, f"image ends 0x{IMG_END:08x}, past 0x{IMG_LIMIT:08x} where the bootstrap unpacks it"
 print(f"  one blob: {RES_END-BLOB:,} B at 0x{BLOB:08x}, reserved_end 0x{RES_END:08x}")
 print(f"  overlay: {OVL_SIZE:,} B, loaded at 0x{OVL_LMA:08x}, runs at 0x{OVL_VMA:08x}; "
@@ -159,6 +181,8 @@ print(f"  overlay: {OVL_SIZE:,} B, loaded at 0x{OVL_LMA:08x}, runs at 0x{OVL_VMA
 def blob_off(a):
     """an address of ours -> its offset in the blob (resident or overlay)"""
     if OVL_VMA<=a<OVL_VMA+OVL_SIZE: return a-OVL_VMA+OVL_LMA-BLOB
+    if SRAM_C<=a<SRAM_C+SRAMC_SIZE: return a-SRAM_C+_rs['sram_lma']-BLOB
+    if SRAM_D<=a<SRAM_D+SRAMD_SIZE: return a-SRAM_D+_rs['sramd_lma']-BLOB
     return a-BLOB
 # Every stack frame must be freed with the size it was allocated with. Scoping
 # by label gives false positives (local labels like pf_ret: look like functions),
@@ -300,7 +324,8 @@ for _l in _nm.splitlines():
     _p=_l.split()
     if len(_p)!=3 or _p[1] not in 'tT' or _p[2] in _BYTE_DATA: continue
     _a=int(_p[0],16)
-    if _a%2==0 or not (BLOB<=_a<BLOB+len(blob) or OVL_VMA<=_a<OVL_VMA+OVL_SIZE): continue
+    if _a%2==0 or not (BLOB<=_a<BLOB+len(blob) or OVL_VMA<=_a<OVL_VMA+OVL_SIZE
+                        or SRAM_C<=_a<SRAM_C+SRAMC_SIZE or SRAM_D<=_a<SRAM_D+SRAMD_SIZE): continue
     _bs=blob[blob_off(_a):blob_off(_a)+96]; _z=_bs.find(b'\0')
     if _z<1 or not all(32<=_c<127 or _c==10 for _c in _bs[:_z]):
         _odd.append(f"{_p[0]} {_p[2]}")
@@ -952,7 +977,7 @@ assert d[o]==6, d[o]
 # including the filesystem's chunk-blanking buffer. Check the BUILT hook, not
 # the source, since that is exactly where the mismatch hid last time.
 _h=sym['boot_extra_hook']-BASE
-_hook=bytes(d[_h:_h+160])
+_hook=bytes(d[_h:_h+400])
 for _need,_what in ((b'\x41\xf9'+struct.pack('>I',0x4019b590),'starts at 0x4019b590'),
                     (b'\xb1\xfc'+struct.pack('>I',BLOB),      f'skips from 0x{BLOB:08x}'),
                     (b'\x20\x7c'+struct.pack('>I',RES_END),   f'resumes at 0x{RES_END:08x}'),

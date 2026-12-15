@@ -386,7 +386,7 @@ static inline s32 ac_limit(s32 y)               /* 16-bit, softly limited toward
  * the jump comes on the next block's first sample). A jump is a few samples a block at most. */
 /* grp_ramp(a, b, ph, inc, n, pw): a[i] += the four ramps (phase >> 17) after each step; b (if not 0) the same pw
  * back (the pulse's second saw). Phases are not stored back. */
-static void grp_ramp(s32 *a, s32 *b, const u32 *ph, const u32 *inc, s32 n, u32 pw)
+static HOT void grp_ramp(s32 *a, s32 *b, const u32 *ph, const u32 *inc, s32 n, u32 pw)
 {
 	u32 q0 = ph[0], q1 = ph[1], q2 = ph[2], q3 = ph[3];
 	u32 i0 = inc[0], i1 = inc[1], i2 = inc[2], i3 = inc[3];
@@ -411,7 +411,7 @@ static void grp_ramp(s32 *a, s32 *b, const u32 *ph, const u32 *inc, s32 n, u32 p
 }
 
 /* osc_fix(a, p, inc, r, n): the residuals of the saw whose phase was p before the block */
-static void osc_fix(s32 *a, u32 p, u32 inc, u32 r, s32 n)
+static HOT void osc_fix(s32 *a, u32 p, u32 inc, u32 r, s32 n)
 {
 	u32 d = -p, q = p + (u32)n * inc;
 	s32 m = d ? (s32)((d - 1) / inc) : 0;   /* the sample m is the first past the jump */
@@ -432,7 +432,7 @@ static void osc_fix(s32 *a, u32 p, u32 inc, u32 r, s32 n)
 	}
 }
 
-void ac_fill(s32 track, u32 step, s32 machine)
+HOT void ac_fill(s32 track, u32 step, s32 machine)
 {
 	AcV *v = &ac_v[track];
 	s32 *out = sampler_buf + 8;

@@ -184,6 +184,21 @@ gb_did:
     moveq   #GD_COOL,%d0
     movel   %d0,gd_cool
 gb_out:
+.ifdef ECO_ALWAYS
+    | test build (build.py --eco-always): every DX, LXR and ACHORD track at
+    | 32 kHz all the time, whatever the load and the CPU Guard setting
+    moveq   #0,%d2
+    moveq   #0,%d4
+1:  bsr     gb_slow
+    tstl    %d0
+    beqs    2f
+    bset    %d4,%d2
+2:  addql   #1,%d4
+    moveq   #MAX_TRK,%d0
+    cmpl    %d4,%d0
+    bhis    1b
+    movel   %d2,gd_eco
+.endif
     moveml  %sp@,%d0/%d2-%d5
     lea.l   %sp@(20),%sp
     rts

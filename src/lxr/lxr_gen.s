@@ -63,6 +63,7 @@ mulshr:
 	lea (24,%sp),%sp
 	rts
 	.size	mulshr, .-mulshr
+	.section	.sram,"ax"
 	.align	2
 	.type	osc_tune, @function
 osc_tune:
@@ -1834,6 +1835,7 @@ svf_block:
 	move.l #8635,%d4
 	jra .L150
 	.size	svf_block, .-svf_block
+	.section	.ovl,"ax"
 	.align	2
 	.globl	lxr_menu_open
 	.type	lxr_menu_open, @function
@@ -2901,6 +2903,7 @@ lxr_params:
 	jne .L386
 	jra .L391
 	.size	lxr_params, .-lxr_params
+	.section	.sram,"ax"
 	.align	2
 	.globl	lxr_fill
 	.type	lxr_fill, @function
@@ -5488,6 +5491,7 @@ lxr_fill:
 	clr.l 232(%a0)
 	jra .L464
 	.size	lxr_fill, .-lxr_fill
+	.section	.ovl,"ax"
 	.align	2
 	.globl	ac_params
 	.type	ac_params, @function
@@ -5532,6 +5536,7 @@ ac_params:
 	jne .L731
 	jra .L736
 	.size	ac_params, .-ac_params
+	.section	.sram,"ax"
 	.align	2
 	.globl	ac_fill
 	.type	ac_fill, @function
@@ -8641,6 +8646,7 @@ ac_fill:
 	move.l %a2,64(%sp)
 	jra .L1286
 	.size	ac_fill, .-ac_fill
+	.section	.ovl,"ax"
 	.align	2
 	.globl	ac_eco
 	.type	ac_eco, @function
@@ -49364,6 +49370,7 @@ lx_wav:
 	.word	-270
 	.word	-67
 	.word	135
+	.section	.sramd,"a"
 	.align	2
 	.type	lx_tanh, @object
 	.size	lx_tanh, 1026
@@ -51934,6 +51941,7 @@ lx_soft:
 	.word	8632
 	.word	8633
 	.word	8635
+	.section	.ovl,"ax"
 	.align	2
 	.type	lx_tpitch, @object
 	.size	lx_tpitch, 512

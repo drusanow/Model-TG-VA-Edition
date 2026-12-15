@@ -113,6 +113,12 @@ class Emu:
             lo = self.sym['ovl_lma'] - BLOB
             uc.mem_write(self.sym['ovl_start'],
                          self.blob[lo:lo + self.sym['ovl_end'] - self.sym['ovl_start']])
+        # the hot render code and tables, where boot_extra_hook copies them (the internal SRAM)
+        for sec in ('sram', 'sramd'):
+            if sec + '_start' in self.sym:
+                lo = self.sym[sec + '_lma'] - BLOB
+                uc.mem_write(self.sym[sec + '_start'],
+                             self.blob[lo:lo + self.sym[sec + '_end'] - self.sym[sec + '_start']])
         self.uc = uc
         self.visits = {}
         self._watch = {}

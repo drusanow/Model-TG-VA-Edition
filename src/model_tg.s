@@ -10081,8 +10081,12 @@ dbh_pass:
     DX_FBSZ     = 0x4000
     DX_RXBUF    = DX_BASE + 0xC000 | and 4 KiB+ for a dump arriving as SysEx
     DX_END      = DX_BASE + 0xE000
-    PCM_TOP     = DX_BASE         | samples and takes stay below this
-    .globl  dx_base, dx_tst, dx_end
+    CHT_BASE    = DX_BASE - 0x8000 | stock CHORD's 30 wavetables, moved out of
+                                  | the SRAM at boot (phase1.s): 22 then 8 x
+                                  | 1028 bytes, 30,840 in all
+    PCM_TOP     = CHT_BASE        | samples and takes stay below this
+    .globl  dx_base, dx_tst, dx_end, cht_base
+    cht_base    = CHT_BASE
     dx_base     = DX_BASE
     dx_tst      = DX_TST
     dx_end      = DX_END

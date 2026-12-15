@@ -22,17 +22,47 @@ and tables in the processor's internal SRAM (one cycle); ours keep code and
 tables in the SDRAM, through the caches, where several heavy machines and a
 send effect evict each other's lines.
 
-## The internal SRAM: no room
+## The internal SRAM: stock CHORD's wavetables make room
 
-The SRAM is 64 KiB at 0x80000000. At boot (0x4000045c) the stock OS copies
+The SRAM is 64 KiB at 0x80000000, one cycle, outside the caches (8 KiB each
+for instructions and data on the MCF54415, with a DDR2 on an 8-bit bus
+behind them). At boot (0x4000045c) the stock OS copies
 0x4019b590..0x401a2a50 to 0x80000000 and zeroes up to 0x80008000, then copies
-0x401a2a50..0x401aa140 to 0x80008000 and zeroes up to 0x80010000: every byte
-is its data or its zeroed state. A scan of the image for addresses into it
-(every aligned 32-bit word, and every absolute operand in the code) finds no
-run of more than ~1 KiB that nothing names - and arrays are addressed from
-their start, so a gap is no proof. Taking any of it could corrupt a stock
-voice or effect in a way no test here would see. So nothing of ours moved
-there; what was done instead is to make ours touch less memory:
+0x401a2a50..0x401aa140 to 0x80008000 and zeroes up to 0x80010000. A scan for
+addresses into it finds no free run of more than ~1 KiB.
+
+But 30,840 bytes of it are stock CHORD's 30 wavetables of 1,028 bytes:
+0x80001c5c..0x800074b4 (22) and 0x8000cac0..0x8000eae0 (8). CHORD reaches
+them only through the 32 pointers at 0x40118590, read by its update
+0x400a8060 (found and proven by modded-cycles, notes/28, and run on a Cycles
+there). So `boot_extra_hook` (phase1.s), right after the stock copy:
+
+1. copies both ranges to `cht_base` (model_tg.s, 32 KiB under DX's, so
+   `PCM_TOP` is 32 KiB lower) and moves every pointer into them;
+2. copies in `.section .sram` (code, linked at 0x80001c60, up to 0x800074b0)
+   and `.sramd` (tables, at 0x8000cac0, up to 0x8000eae0), whose load images
+   follow the overlay in the image (build.py checks they fit).
+
+In there now (`HOT` / `HOTD` in lxr.c, kept by gen_lxr.py): LXR's
+`lxr_fill`, `svf_block`, `osc_block`, `osc_tune`, `trans_add`; ACHORD's
+`ac_fill`, `grp_ramp`, `osc_fix` - 22,112 of 22,608 bytes - and LXR's
+per-sample `lx_soft` and `lx_tanh`, 5,136 of 8,224 bytes.
+
+Proof in the emulator (Unicorn, the real images): the built boot hook leaves
+the tables at `cht_base` byte for byte, no pointer into the old ranges, and
+the sections in place; stock CHORD with the tables moved and the old SRAM
+filled with junk is bit-identical to the stock OS (16 random sounds on 6
+tracks) and never reads the old ranges; the other five stock machines too;
+the LXR and ACHORD tests pass on the code where it now runs. The emulator
+counts instructions, not memory time, so what it saves - instruction-cache
+misses on the two heaviest engines, and their tables' data-cache lines - is
+only measurable on a Cycles (Device Config > System).
+
+What did not move: DX, VA, PLAITS and the drums are assembly in the resident
+blob or the overlay; moving their loops needs them out of `.text` with
+`jsr`/`jmp` between the two (a 16-bit `bsr` cannot reach the SRAM).
+
+Earlier, to make ours touch less memory:
 
 - **LXR's per-sample tables halved**: its filter's soft clip (2,049 entries)
   and tanh (513) are 16-bit (they were 32-bit): 5 KiB instead of 10 of data

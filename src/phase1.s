@@ -72,6 +72,53 @@ boot_extra_hook:
     bnes    4f
     movel   #ovl_bad_title,%a0@
 4:
+    | The internal SRAM (build.py: SRAM_C, SRAM_D). Stock CHORD's 30 wavetables,
+    | which 0x4000045c has just copied there, move to cht_base (the sample
+    | region, under DX's): 0x80001c5c..0x800074b4 then 0x8000cac0..0x8000eae0.
+    | CHORD reaches them only through the 32 pointers at 0x40118590, read by its
+    | update 0x400a8060 (modded-cycles notes/28, proven there and on a Cycles):
+    | each one into either range is moved with them. Then our hot render code
+    | and tables (.sram, .sramd) are copied into the room.
+    lea.l   0x80001c5c,%a0
+    movel   #cht_base,%a1
+5:  movel   %a0@+,%a1@+
+    cmpal   #0x800074b4,%a0
+    bcss    5b
+    lea.l   0x8000cac0,%a0
+6:  movel   %a0@+,%a1@+
+    cmpal   #0x8000eae0,%a0
+    bcss    6b
+    lea.l   0x40118590,%a0
+    moveq   #31,%d6
+7:  movel   %a0@,%d4
+    movel   %d4,%d5
+    subil   #0x80001c5c,%d5
+    cmpil   #0x800074b4-0x80001c5c,%d5
+    bccs    8f
+    addil   #cht_base,%d5           | in the first range
+    bras    9f
+8:  movel   %d4,%d5
+    subil   #0x8000cac0,%d5
+    cmpil   #0x8000eae0-0x8000cac0,%d5
+    bccs    10f
+    addil   #cht_base+0x800074b4-0x80001c5c,%d5
+9:  movel   %d5,%a0@
+10: addql   #4,%a0
+    subql   #1,%d6
+    bpls    7b
+    lea.l   sram_lma,%a0
+    lea.l   sram_start,%a1
+11: cmpal   #sram_end,%a1
+    bccs    12f
+    movel   %a0@+,%a1@+
+    bras    11b
+12: lea.l   sramd_lma,%a0
+    lea.l   sramd_start,%a1
+13: cmpal   #sramd_end,%a1
+    bccs    14f
+    movel   %a0@+,%a1@+
+    bras    13b
+14:
     lea.l   0x4019b590,%a0          | where stock's own clear starts (0x400004ba)
     moveq   #0,%d4
     moveq   #0,%d5

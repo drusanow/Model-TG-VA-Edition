@@ -127,11 +127,11 @@ def tables():
     s, h = soft_tables()
     # (16-bit: the values fit, and the two tables read every sample take half the data cache)
     assert max(map(abs, s)) < 32768 and max(map(abs, h)) < 32768
-    t.append('static const s16 lx_soft[2049] __attribute__((section(".lxr_ro"))) = {\n')
+    t.append('static const s16 lx_soft[2049] __attribute__((section(".sramd"))) = {\n')
     for i in range(0, 2049, 16):
         t.append('\t' + ', '.join(map(str, s[i:i + 16])) + ',\n')
     t.append('};\n')
-    t.append('static const s16 lx_tanh[513] __attribute__((section(".lxr_ro"))) = {\n')
+    t.append('static const s16 lx_tanh[513] __attribute__((section(".sramd"))) = {\n')
     for i in range(0, 513, 16):
         t.append('\t' + ', '.join(map(str, h[i:i + 16])) + ',\n')
     t.append('};\n')
@@ -156,7 +156,12 @@ def compile_asm(tables_text):
         if st in ('.text', '.data', '.bss') or st.startswith(('.section', '.local', '.comm')):
             if st.startswith(('.local', '.comm')):
                 raise SystemExit(f'!! common symbol in lxr.c: {st}')
-            line = '\t.section\t.ovl,"ax"'
+            if st.startswith('.section\t.sramd'):     # the internal SRAM (build.py): hot tables
+                line = '\t.section\t.sramd,"a"'
+            elif st.startswith('.section\t.sram'):    # ...and hot code
+                line = '\t.section\t.sram,"ax"'
+            else:
+                line = '\t.section\t.ovl,"ax"'
         out.append(line + '\n')
     text = ''.join(out)
     calls = set(re.findall(r'\b(?:jsr|jbsr|bsr|jmp|jra)\s+([A-Za-z_]\w*)', text))

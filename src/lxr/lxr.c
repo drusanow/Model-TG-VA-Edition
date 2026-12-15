@@ -40,6 +40,10 @@ typedef unsigned short u16;
 typedef unsigned char u8;
 
 #define OVL __attribute__((section(".lxr_rw")))   /* gen_lxr.py moves every section to .ovl */
+/* ...except these two: the hot render code and its per-sample tables run from the processor's
+   internal SRAM (one cycle, no cache), where stock CHORD's wavetables were (phase1.s, build.py) */
+#define HOT __attribute__((section(".sram")))
+#define HOTD __attribute__((section(".sramd")))
 #ifndef FS
 #define FS 48000                                /* our rate */
 #endif
@@ -237,7 +241,7 @@ static inline u32 pmod(s32 m, s32 fm)
 
 /* one oscillator into buf, x gain (Q15; 32768 = 1), phase-modulated by mod x fm (Q15) shifted by the LXR's
  * amount for the wave (sine: << 17, tables: << 19); mod = 0: none */
-static void osc_block(Osc *o, s16 *buf, s32 n, s32 gain, const s16 *mod, s32 fm, s32 pwm, u32 *seed)
+static HOT void osc_block(Osc *o, s16 *buf, s32 n, s32 gain, const s16 *mod, s32 fm, s32 pwm, u32 *seed)
 {
 	s32 i;
 	u32 ph = o->phase, inc = o->inc;
@@ -290,7 +294,7 @@ static void osc_block(Osc *o, s16 *buf, s32 n, s32 gain, const s16 *mod, s32 fm,
 }
 
 /* a frequency (the LXR's note table x its detune x our note x a modulation, Q12) -> the increment and band */
-static void osc_tune(Osc *o, s32 coarse, s32 fine, u32 step, u32 mod_q12)
+static HOT void osc_tune(Osc *o, s32 coarse, s32 fine, u32 step, u32 mod_q12)
 {
 	s32 note = coarse | fine << 8;
 	if (note != o->knote || step != o->kstep) {     /* (cached: these change rarely) */
@@ -347,7 +351,7 @@ static inline s32 clampq(s32 x, s32 m)
 	return x > m ? m : (x < -m ? -m : x);
 }
 
-static void svf_block(Svf *s, s32 type, s32 freq, s32 reso, s32 drive, s16 *buf, s32 n)
+static HOT void svf_block(Svf *s, s32 type, s32 freq, s32 reso, s32 drive, s16 *buf, s32 n)
 {
 	s32 i;
 	s32 g = g_fg[freq];                     /* fastTan(pi f), Q12 */
@@ -591,7 +595,7 @@ static inline s32 twave(const Voice *v)
 
 /* transient_calcBlock: the sample from the trigger at its pitch, x its volume, added to buf (saturating); none for
  * the snap and the offset, nor once it has ended */
-static void trans_add(Voice *v, s16 *buf, s32 n)
+static HOT void trans_add(Voice *v, s16 *buf, s32 n)
 {
 	s32 i, w = twave(v), vol;
 	const signed char *t;
@@ -758,7 +762,7 @@ static inline s32 level(s32 y, s32 g)                  /* a sample x the preset'
 }
 
 /* ---- lxr_fill: one block ------------------------------------------------------------------------------------ */
-void lxr_fill(s32 track, u32 step, s32 machine)
+HOT void lxr_fill(s32 track, u32 step, s32 machine)
 {
 	Voice *v = &v_[track];
 	s32 *out = sampler_buf + 8;
