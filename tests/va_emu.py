@@ -159,6 +159,9 @@ class Emu:
         if 'ovl_start' in self.sym:                       # and the overlay's code
             hs.append(self.uc.hook_add(UC_HOOK_CODE, count, begin=self.sym['ovl_start'],
                                        end=self.sym['ovl_end']))
+        if 'sram_start' in self.sym:                      # and the code in the internal SRAM
+            hs.append(self.uc.hook_add(UC_HOOK_CODE, count, begin=self.sym['sram_start'],
+                                       end=self.sym['sram_end']))
         self.run(start, stop, regs, stack)
         for h in hs:
             self.uc.hook_del(h)
