@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Host tests for the CPU guard (src/guard.inc) and the LXR Rate option.
 
-The guard: over GD_HI percent for GD_HOT blocks in a row, first a DX or LXR track goes to 32 kHz (the costliest),
-then, with none left to slow, the new machines' oldest sounding note (at least GD_AGE blocks old) fades out over
-10.7 ms (gv_gain, amp_hook) and goes idle (voice_quiet) until its next trig; one step at most every GD_COOL blocks;
-back to 48 kHz when silent or after a calm second; never a stock machine or the Sampler; OFF does nothing. Device Config's two rows turn it and LXR Rate. LXR at 48 kHz: the
-same pitches and lengths, cheaper.
+The guard ON: every DX, LXR, ACHORD and VA track at 32 kHz and PLAITS' WSHP, FM and PD at 48 kHz, all the time,
+whatever the load; no note is ever ended; never a stock machine, the Sampler, the VA drums or PLAITS' other engines.
+OFF: every track at full rate. (The ended-note path - a fade over 10.7 ms, idle until the next trig - stays in
+amp_hook and voice_quiet, unused; its tests stay.) Device Config's two rows turn it and LXR Rate. LXR at 48 kHz:
+the same pitches and lengths, cheaper.
 
     python3 -m unittest tests.test_guard -v
 """
@@ -19,9 +19,8 @@ from test_lfocc import Stubs
 import test_lxr as L
 import test_dx as X
 
-GD_HI, GD_HOT, GD_AGE, GD_COOL, GD_CALM = 90, 4, 24, 12, 1500
 GD_FADE_BLOCKS = 16                               # 512 samples
-VA, DRUM, PLAITS, DX, LXR = 7, 8, 11, 12, 13
+VA, DRUM, PLAITS, DX, LXR, ACHORD = 7, 8, 11, 12, 13, 14
 VOICE = SCRATCH + 0x30000                         # six stand-in voices, 0x400 apart
 OUT = SCRATCH + 0x38000
 
@@ -32,8 +31,6 @@ class Base(unittest.TestCase):
         self.s = e.sym
         e.w32(self.s['gd_on'], 1)
         e.w32(self.s['gd_mask'], 0)
-        e.w32(self.s['gd_cool'], 0)
-        e.w32(self.s['gd_count'], 0)
         for t in range(6):
             e.w32(e.arr('trk_mach', t), 0)
             e.w8(self.s['sv_idle'] + t, 1)
@@ -55,127 +52,61 @@ class Base(unittest.TestCase):
 
 
 class TChoose(Base):
-    """Over GD_HI for GD_HOT blocks in a row: first a DX or LXR track to 32 kHz (the costliest), then, with none left
-    to slow, the oldest new-machine note ends; one step every GD_COOL blocks; back to 48 kHz when silent or calm."""
-    def hot(self, n=GD_HOT, load=99):
-        for _ in range(n):
-            self.block(load)
-
+    """ON: every track that has a lower rate at it, every block, whatever the load; never a note ended"""
     def eco(self):
         return self.e.r32(self.s['gd_eco'])
 
-    def cost(self, t, c):
-        self.e.w32(self.e.arr('prof_trk', t), c)
-
-    def test_under_the_line_nothing(self):
-        self.sounding(2, LXR, 500)
-        for load in (0, 50, GD_HI) * 4:
+    def test_every_slowable_track_at_once(self):
+        e = self.e
+        for t, m in enumerate([3, 6, LXR, DX, ACHORD, VA]):          # a stock machine, the Sampler, then four
+            self.sounding(t, m, 100)
+        self.block(10)                                # whatever the load
+        self.assertEqual(self.eco(), 0b111100)
+        for load in (0, 50, 99, 300) * 50:
             self.block(load)
-        self.assertEqual((self.mask(), self.eco()), (0, 0))
-        self.assertEqual(self.e.r32(self.e.arr('gd_age', 2)), 512)   # every track a block older
+        self.assertEqual((self.eco(), self.mask()), (0b111100, 0))
 
-    def test_one_block_alone_is_not_an_overload(self):
-        self.sounding(2, LXR, 500)
-        for _ in range(5):
-            self.hot(GD_HOT - 1)
-            self.block(50)                            # the streak broken
-        self.assertEqual((self.mask(), self.eco()), (0, 0))
-        self.hot()
+    def test_silent_tracks_too(self):
+        """(a note starts at the lower rate: never a change of rate mid-note)"""
+        self.e.w32(self.e.arr('trk_mach', 2), LXR)    # idle
+        self.block(0)
         self.assertEqual(self.eco(), 1 << 2)
 
-    def test_the_costliest_slows_first(self):
-        self.sounding(0, 3, 900)                      # a stock machine: never
-        self.sounding(1, PLAITS, 800)                 # PLAITS: not slowed (it would end)
-        self.sounding(2, LXR, 300)
-        self.sounding(3, DX, 400)
-        self.sounding(4, LXR, 100)
-        for t, c in ((1, 9000), (2, 500), (3, 700), (4, 600)):
-            self.cost(t, c)
-        self.hot()
-        self.assertEqual((self.eco(), self.mask()), (1 << 3, 0))
-        self.hot(GD_COOL)                             # measured again first
-        self.assertEqual(self.eco(), 1 << 3)
+    def test_plaits_96k_engines_only(self):
+        e = self.e
+        self.sounding(1, PLAITS, 100)
+        self.sounding(2, PLAITS, 100)
+        self.sounding(3, DRUM, 100)
+        e.w32(e.arr('mi_eng', 1), 1)                  # FM: 48 kHz
+        e.w32(e.arr('mi_eng', 2), 7)                  # MODL: already 48 kHz
         self.block(99)
-        self.assertEqual(self.eco(), (1 << 3) | (1 << 4))
-        self.hot(GD_COOL + 1)
-        self.assertEqual(self.eco(), (1 << 2) | (1 << 3) | (1 << 4))
-        self.assertEqual(self.mask(), 0)
-        self.hot(GD_COOL + 1)                         # none left to slow: the oldest note ends
-        self.assertEqual(self.mask(), 1 << 1)
-        self.assertEqual(self.e.r32(self.s['gd_count']), 1)
+        self.assertEqual(self.eco(), 1 << 1)
 
-    def test_achord_slows_too(self):
-        self.sounding(2, 14, 300)                     # ACHORD
-        self.sounding(3, PLAITS, 900)
-        self.hot()
-        self.assertEqual((self.eco(), self.mask()), (1 << 2, 0))
-
-    def test_va_slows_before_a_note_ends(self):
-        self.sounding(2, VA, 300)
-        self.sounding(3, DRUM, 900)
-        self.hot()
-        self.assertEqual((self.eco(), self.mask()), (1 << 2, 0))
-
-    def test_the_oldest_new_note_ends(self):
-        self.sounding(0, 3, 900)                      # a stock machine: never
-        self.sounding(1, 6, 800)                      # the Sampler: never
-        self.sounding(2, DRUM, 300)                   # (VA and PLAITS' 96 kHz engines slow first:
-        self.sounding(3, PLAITS, 400)                 #  this PLAITS has no engine yet)
-        self.sounding(4, DRUM, 100)
-        self.e.w32(self.e.arr('trk_mach', 5), VA)     # silent: never
-        self.e.w32(self.e.arr('gd_age', 5), 5000)
-        self.hot()
-        self.assertEqual(self.mask(), 1 << 3)
-        self.assertEqual(self.e.r32(self.s['gd_cool']), GD_COOL)
-
-    def test_fresh_notes_stay(self):
-        self.sounding(2, DRUM, GD_AGE - GD_HOT - 1)   # GD_AGE - 1 after the streak
-        self.hot()
-        self.assertEqual(self.mask(), 0)
-        self.block(99)                                # now GD_AGE
-        self.assertEqual(self.mask(), 1 << 2)
-
-    def test_muted_tracks_not_ended(self):
-        self.sounding(2, VA, 500)
-        self.e.w32(self.e.arr('gv_gain', 2), 0)
-        self.hot(3 * GD_HOT)
-        self.assertEqual(self.mask(), 0)
-
-    def test_back_to_48k_when_silent_or_calm(self):
-        for t in (1, 2, 4):
-            self.sounding(t, DX if t == 1 else LXR, 500)
-        self.e.w32(self.s['gd_eco'], (1 << 1) | (1 << 2) | (1 << 4))
-        self.e.w8(self.s['sv_idle'] + 2, 1)           # track 3 has gone silent
-        self.block(80)
-        self.assertEqual(self.eco(), (1 << 1) | (1 << 4))
-        for _ in range(GD_CALM - 1):
-            self.block(60)
-        self.assertEqual(self.eco(), (1 << 1) | (1 << 4))
-        self.block(60)                                # a calm second: one back
+    def test_follows_a_change_of_machine(self):
+        e = self.e
+        self.sounding(4, DX, 100)
+        self.block(50)
         self.assertEqual(self.eco(), 1 << 4)
-        for _ in range(GD_CALM - 10):
-            self.block(60)
-        self.block(75)                                # (not calm: the count starts again)
-        for _ in range(20):
-            self.block(60)
-        self.assertEqual(self.eco(), 1 << 4)
-        self.e.w32(self.e.arr('trk_mach', 4), DRUM)   # no longer one it can slow: back
-        self.block(60)
+        e.w32(e.arr('trk_mach', 4), DRUM)
+        self.block(50)
         self.assertEqual(self.eco(), 0)
 
-    def test_off_does_nothing_and_restores(self):
-        self.sounding(2, LXR, 500)
-        self.e.w32(self.s['gd_eco'], 1 << 2)
-        self.e.w32(self.s['gd_on'], 0)
-        self.hot(3 * GD_HOT)
-        self.assertEqual((self.mask(), self.eco()), (0, 0))
-
-    def test_every_new_machine_can_end(self):
-        for m in range(VA, LXR + 1):
+    def test_never_ends_a_note(self):
+        for m in range(VA, ACHORD + 1):
             self.setUp()
-            self.sounding(0, m, 100)
-            self.hot(GD_HOT + 2 * (GD_COOL + 1))      # DX, LXR: slowed first, then ended
-            self.assertEqual(self.mask(), 1, m)
+            self.sounding(0, m, 5000)
+            for _ in range(400):
+                self.block(400)
+            self.assertEqual(self.mask(), 0, m)
+
+    def test_off_every_track_at_full_rate(self):
+        self.sounding(2, LXR, 500)
+        self.block(99)
+        self.assertEqual(self.eco(), 1 << 2)
+        self.e.w32(self.s['gd_on'], 0)
+        for load in (10, 99, 300):
+            self.block(load)
+            self.assertEqual((self.mask(), self.eco()), (0, 0))
 
 
 class TNote(Base):
@@ -292,11 +223,8 @@ class TRows(Base):
         st.set(0x40071a04, lambda a: texts.append((a[2], bytes(e.uc.mem_read(a[6], 16)).split(b'\0')[0].decode())))
         st.set(0x40070dea, lambda a: 0)
         e.w32(self.s['sys_pg'], 0)
-        for n in (0, 7, 10, 305, 99999, 123456):
-            texts.clear()
-            e.w32(self.s['gd_count'], n)
-            e.run('sys_render', regs={D[2]: 0x5555})
-            self.assertIn((36, 'GUARD %d' % min(n, 99999)), texts)
+        e.run('sys_render', regs={D[2]: 0x5555})
+        self.assertIn((36, 'GUARD ON'), texts)
         texts.clear()
         e.w32(self.s['gd_on'], 0)
         e.run('sys_render', regs={D[2]: 0x5555})

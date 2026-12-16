@@ -135,15 +135,15 @@ voice ~7,600):
 The first ACHORD cost 5,700 to 9,400. An idle track costs nothing (the amp
 stage's idle skip).
 
-## Under load: 32 kHz
+## 32 kHz (the CPU Guard)
 
-When the CPU guard picks it (`gd_eco`, guard.inc), the track renders at 32
-kHz: 21 or 22 samples a block (`eco_n`, eco_rs.c, the resampling state DX
+With the CPU Guard ON (`gd_eco`, guard.inc) the track renders at 32 kHz all
+the time: 21 or 22 samples a block (`eco_n`, eco_rs.c, the resampling state DX
 uses), the increments x 1.5, the ensemble's times two thirds as many samples.
 The samples are made up to the block's 32 frames linearly in the same pass as
 the output stage (at 48 kHz: the samples two late, so a change of rate
-carries on in time). It goes down at once, cleanly, and back up at its next
-trig. It saves most where the voices cost most: ~9,300 -> ~7,100 on the
+carries on in time). With the guard turned OFF it goes back to 48 kHz at its
+next trig. It saves most where the voices cost most: ~9,300 -> ~7,100 on the
 wavetables, ~5,700 -> ~5,300 on the organ.
 
 ## Tests

@@ -90,13 +90,27 @@ come out 1.5-2.5 dB brighter. The default stays the LXR's rate.
 
 ## The CPU guard (guard.inc)
 
-`gd_block`, from `prof_end` once a block. It acts when the load stays over
-GD_HI (90%) for GD_HOT (4) blocks in a row - a single busy block, a few notes
-starting together, is not an overload - and then one step at most every
-GD_COOL (12) blocks, so the load is measured again first:
+**Now: ON = every new machine at its lower rate, all the time; no note is
+ever ended.** `gd_block`, from `prof_end` once a block, sets `gd_eco` to
+every track `gb_slow` accepts - DX, LXR, ACHORD and VA at 32 kHz, PLAITS'
+WSHP, FM and PD at 48 kHz - whatever the load, sounding or not (so a note
+starts at the lower rate and never changes rate mid-note); a track that
+changes machine follows within the block. OFF clears it: every track at full
+rate. The stock machines, the Sampler, the VA drums (96 kHz, cheap, no lower
+rate) and PLAITS' other engines (48 kHz already) are never touched. If the
+load still goes past 100%, the audio drops out as on a stock Cycles.
 
-1. **32 kHz** (`gd_eco`, a bit a track): of the DX, LXR and ACHORD tracks that are
-   sounding, the one that costs the most (`prof_trk`). LXR renders at 32 kHz
+The rates themselves (unchanged) are described below. Before this, the guard
+waited for an overload (over 90% for 4 blocks), slowed the costliest track
+one step every 12 blocks, brought tracks back to full rate when silent or
+after a calm second, and, with none left to slow, ended the oldest
+new-machine note (step 2, kept below for the record; the fade path in
+amp_hook and voice_quiet is still there, unused). On the Cycles that ended
+hundreds of notes on a full pattern, so the guard now trades the top end of
+every new machine for whole notes.
+
+1. **32 kHz** (`gd_eco`, a bit a track): every DX, LXR, ACHORD and VA track
+   (before: of those sounding, the one that cost the most, `prof_trk`). LXR renders at 32 kHz
    (`RT_32` in lxr.c: increments from 32 kHz, the filter's 32 kHz tables
    `lx_fg32`/`lx_flp2_32` with the cutoff held under 14.4 kHz, the
    envelopes', the transient's and the decimator's steps x 44140 / 32000);
@@ -136,7 +150,7 @@ GD_COOL (12) blocks, so the load is measured again first:
    `tests/test_guard.py` TRateLow: pitch within 3 cents, level within 1-1.5
    dB (below 12 kHz), no click either way, cheaper; the other engines' output
    unchanged.
-2. **Ending a note**, only when no track is left to slow: of the
+2. **Ending a note** (no longer done), only when no track was left to slow: of the
    new machines' tracks (trk_mach >= VA_MACH) that are sounding (not
    `sv_idle`, not faded by a mute), the one whose note started longest ago
    (`gd_age`, at least GD_AGE = 24 blocks): its bit in `gd_mask`. MUT's
@@ -155,12 +169,13 @@ The stock machines and the Sampler are never touched. It cannot help when
 the load is the stock voices' or the effects' own. DX pays ~220 instructions
 a block at 48 kHz for being ready to change rate (the copy two samples late).
 
-Device Config > CPU Guard: ON (every boot) / OFF (every track back to 48
-kHz). Device Config > System: 32K n (tracks at 32 kHz now) on CPU's line,
-GUARD n (notes ended since the page opened) on PEAK's.
+Device Config > CPU Guard: ON (every boot) / OFF (every track at full
+rate). Device Config > System: 32K n (tracks at a lower rate now) on CPU's
+line, GUARD ON / GUARD OFF on PEAK's.
 
-`tests/test_guard.py`: the streak, the order (the costliest DX or LXR slowed,
-then the oldest note ended), the pace, the return to 48 kHz, OFF; the slow
+`tests/test_guard.py`: ON sets every slowable track at once whatever the load,
+silent ones too, PLAITS' 96 kHz engines only, follows a change of machine,
+never ends a note, OFF restores full rate; the (unused) slow
 fade without a jump, the idle and the return on a trig, MUT's fade kept; the
 two rows, the System page; LXR Rate; 32 kHz's pitch, length, level, cost,
 and no click either way, for LXR's presets and DX voices (a sine, FM with

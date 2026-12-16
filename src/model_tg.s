@@ -14663,7 +14663,6 @@ sys_nop:
 sys_press:
     clrl    sys_pg                | always opens on the first page
     clrl    prof_max              | PEAK counts from now
-    clrl    gd_count              | ...and the guard's notes
     movel   blk_clk,%d0
     movel   %d0,sys_last
     moveq   #MM_SYS,%d0
@@ -14716,13 +14715,10 @@ sys_ne:
     bsr     sys_pctbuf
     moveq   #19,%d0
     bsr     sys_right
-    lea.l   gd_s_x,%a0            | the CPU guard: notes it ended (guard.inc)
+    lea.l   gd_s_x,%a0            | the CPU guard: ON or OFF (guard.inc)
     tstl    gd_on
     beqs    sys_gd
-    movel   gd_count,%d0
     lea.l   gd_s_n,%a0
-    jsr     gd_text               | "GUARD n"
-    lea.l   sys_vbuf,%a0
 sys_gd:
     moveq   #19,%d0
     moveq   #36,%d1

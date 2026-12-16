@@ -123,10 +123,10 @@ keeps working.
   included, from the trig before it, on any machine.
 - **Scale Lock**, **sample upload through Elektron Transfer**, a **System**
   page with CPU and memory use, and lower CPU use overall.
-- A **CPU Guard** (Device Config, on by default): near overload, DX, LXR,
-  ACHORD and VA tracks drop to 32 kHz, and PLAITS' WSHP, FM and PD to 48 kHz, without a click, and only then does the oldest
-  new-machine note end early, instead of the audio dropping out; and **LXR
-  Rate** 48K, a cheaper LXR ([CPU.md](docs/CPU.md)).
+- A **CPU Guard** (Device Config, on by default): DX, LXR, ACHORD and VA
+  tracks run at 32 kHz, and PLAITS' WSHP, FM and PD at 48 kHz, all the time,
+  so more of them fit, and no note is ever cut; and **LXR Rate** 48K, a
+  cheaper LXR ([CPU.md](docs/CPU.md)).
 
 The full, button-by-button guide is in **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**, and every
 knob, macro and shortcut fits on three pages in the

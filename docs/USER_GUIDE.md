@@ -514,6 +514,15 @@ The title shows the voice and **PRESET** (as it comes) or **EDITED**.
 | CYMB | OSC WAVE, COARSE, FINE, MOD1 / MOD2 WAVE, FREQ and GAIN, ATTACK, DECAY, VOL SLOPE, REPEAT |
 | all, then | FILTER (LP, HP, BP, UNITY BP, NOTCH, PEAK, LP2, OFF), CUTOFF, RESONANCE, FILT DRIVE, DISTORTION, SAMPLE RATE (127: full rate), TRANSIENT (SNAP, OFFSET or one of the twelve samples), TRANS VOL, TRANS PITCH, PWM, VOLUME |
 
+**Transients.** Every preset starts with **TRANS VOL** at 0, as on the LXR's
+own init kit, so a transient is silent until it has some volume. Picking one
+of the twelve samples while TRANS VOL is 0 sets it to 100 (and TRANS PITCH
+from 0, a quarter speed, to 25, the sample at its own speed), so you hear it
+straight away. They show most on the kick, tom, perc, hats and cymbal; on the
+snare and clap the noise and distortion cover much of them (as on the LXR).
+TRANS PITCH plays the sample from a quarter speed (0) to about four times
+(127): low values make it a soft thump, high ones a short tick.
+
 Values are the LXR's own, 0 to 127 (FINE: -64 to +63). What it does:
 
 - **The edits belong to the preset you make them on.** Turn Contour to
@@ -598,9 +607,8 @@ moved by an LFO so the inversions climb, a little DRIVE or GRIT, and the
 track's Filter. Cost: about 3,800-6,300 instructions a block on the organ,
 5,600-8,300 on the wavetables, + 1,400 with the ensemble (a stock voice:
 ~7,600; the first ACHORD cost 5,700-9,400). Under heavy load the CPU Guard
-first drops it to 32 kHz (up to a quarter cheaper on the wavetables, a little
-less top end, no click), and only then may end one of its notes, as any new
-machine's. Patterns saved with the first ACHORD load; their VOICING, BASS,
+runs it at 32 kHz (up to a quarter cheaper on the wavetables, a little less
+top end). Patterns saved with the first ACHORD load; their VOICING, BASS,
 CHORUS, OSC2 INT and PWM RATE are ignored. Details: [ACHORD.md](ACHORD.md).
 
 ## Additions for every machine
@@ -690,9 +698,8 @@ keeps its own choice, saved with it. Details: [SENDFX.md](SENDFX.md).
 **Device Config > System** shows the audio CPU load (now and at its worst)
 and sample memory used and free. Turn **DATA** right for each track's share
 of the CPU. Return, **PRESET** or **SETTINGS** closes it. Next to PEAK,
-**GUARD n** counts the notes the CPU Guard has ended since the page opened
-(**GUARD OFF** when it is off), and next to CPU, **32K n** shows how many
-tracks it is running at 32 kHz right now.
+**GUARD ON** or **GUARD OFF** shows the CPU Guard, and next to CPU, **32K n**
+shows how many tracks it is running at a lower rate right now.
 
 ## CPU Guard and LXR Rate
 
@@ -702,30 +709,18 @@ slow down (the sound always comes first). The stock machines leave room; the
 new ones (VA, the VA drums, PLAITS, DX, LXR) are heavier, and many of them
 sounding at once, with a heavy send effect, can fill it.
 
-- **Device Config > CPU Guard** (**ON** at every start-up): when blocks keep
-  taking over 90% of their time (a few in a row: one busy block alone, when
-  several notes start together, is not an overload), the guard steps in, one
-  step every 8 ms:
-  1. **first, a DX, LXR, ACHORD, VA or PLAITS track drops to a lower rate**
-     - the one costing the most. DX, LXR, ACHORD and VA go to 32 kHz;
-     PLAITS' WSHP, FM and PD engines go from 96 to 48 kHz (its other
-     engines already run at 48 kHz and are left alone). It keeps playing, at
-     the same pitch and length; only its top end goes (above about 14-16
-     kHz; PLAITS keeps up to 20 kHz), and the change is seamless, without a
-     click. That saves about 28% of an LXR track, 30-44% of a VA track,
-     about 40% of PLAITS' WSHP, FM or PD, 7-25% of an ACHORD track (most on
-     its wavetables) and 14%
-     of a DX track. It goes back to full rate when it falls silent,
-     or one track a second once the load has stayed low (an ACHORD track
-     waits for its next trig to go back, so a held chord stays smooth).
-  2. **only when no track is left to slow**, it ends one note
-     early: of the new machines' notes still sounding (VA, the VA drums,
-     PLAITS, DX, LXR, ACHORD), the one that started longest ago, never one under
-     16 ms old. It fades out over 10 ms, and its track then costs nothing
-     until its next trig, which plays as always.
-
-  The stock machines and the Sampler are never touched. Turn it **OFF** to
-  hear every note whole, at full rate, whatever the load.
+- **Device Config > CPU Guard** (**ON** at every start-up): **every DX,
+  LXR, ACHORD and VA track runs at 32 kHz, and PLAITS' WSHP, FM and PD
+  engines at 48 kHz, all the time** (PLAITS' other engines already run at
+  48 kHz). Every note plays whole: the guard never cuts a note. The notes keep
+  their pitch and length; only the very top end goes (above about 14-16
+  kHz; PLAITS keeps up to 20 kHz). That saves about 28% of an LXR track,
+  30-44% of a VA track, about 40% of PLAITS' WSHP, FM or PD, 7-25% of an
+  ACHORD track (most on its wavetables) and 14% of a DX track. The stock
+  machines, the Sampler and the VA drums are never touched. If a pattern
+  still needs more than the Cycles has, the sound drops out as it would on a
+  stock Cycles: thin it out (fewer heavy tracks, a lighter send effect).
+  Turn the guard **OFF** to hear every new machine at full rate.
 - **Device Config > LXR Rate** (**44.1K** at every start-up): **48K** runs
   LXR at the Cycles' own rate, without converting from the LXR's - about 18%
   cheaper an LXR track. The drums, snare, clap and cymbal sound the same (the
