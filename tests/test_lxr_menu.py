@@ -123,6 +123,26 @@ class TEdits(Base):
                 changed = [names[i] for i in range(N_P) if got[1 + i] != PRE[eng][i]]
                 self.assertLessEqual(len(changed), 1, (eng, name))   # (a knob already at 0 stays)
 
+    def test_a_picked_transient_is_heard(self):
+        """every preset's TRANS VOL is 0 (the LXR's init kit): picking a sample brings it in at 100, at its own speed
+        (TRANS PITCH 25) if that was 0 too; SNAP and OFFSET, or a volume already set, are left as they are"""
+        self.to_row(DRUM.index('TRANSIENT'))
+        self.turn(5, 1)                                  # OFFSET: no sample
+        self.assertEqual((self.ed()[1 + P['TVOL']], self.ed()[1 + P['TFREQ']]), (0, 0))
+        self.turn(5, 3)                                  # CLICK 2
+        self.assertEqual((self.ed()[1 + P['TWAVE']], self.ed()[1 + P['TVOL']], self.ed()[1 + P['TFREQ']]),
+                         (4, 100, 25))
+        self.to_row(DRUM.index('TRANS VOL'))
+        self.turn(5, -60)                                # 40, by hand
+        self.to_row(DRUM.index('TRANSIENT'))
+        self.turn(5, 2)
+        self.assertEqual((self.ed()[1 + P['TWAVE']], self.ed()[1 + P['TVOL']]), (6, 40))
+        for eng in ROWS:                                 # every voice has the row and the same behaviour
+            self.e.uc.mem_write(ED, bytes(32))
+            self.to_row(ROWS[eng].index('TRANSIENT'), eng)
+            self.turn(5, 4, eng)
+            self.assertEqual(self.ed()[1 + P['TVOL']], 100, eng)
+
     def test_put_back_the_preset(self):
         self.to_row(DRUM.index('DECAY'))
         self.turn(5, 9)
@@ -270,6 +290,17 @@ class TSound(Base):
         b = self.blocks(L.KICK, self.kick(GAIN1=30), color=74)               # Color 10 steps up: the same
         self.assertTrue(np.array_equal(a, b))
         self.assertFalse(np.array_equal(b, self.blocks(L.KICK, self.kick(), color=74)))
+
+    def test_the_samples_sound_apart(self):
+        """with TRANS VOL up, each of the twelve samples changes the kick's attack, and from one another"""
+        att = slice(0, 2400)
+        base = self.blocks(L.KICK, self.kick(), n=80)[att]
+        xs = [self.blocks(L.KICK, self.kick(TWAVE=w, TVOL=100, TFREQ=25), n=80)[att] for w in range(2, 14)]
+        for w, x in enumerate(xs):
+            self.assertGreater(L.rms(x - base), 0.05 * L.rms(base), w + 2)   # (EXPCLICK: 3 ms)
+        for i in range(12):
+            for j in range(i + 1, 12):
+                self.assertGreater(L.rms(xs[i] - xs[j]), 0.04 * L.rms(base), (i + 2, j + 2))
 
     def test_an_edit_while_playing_is_heard(self):
         e = self.e

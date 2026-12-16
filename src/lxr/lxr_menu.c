@@ -132,6 +132,9 @@ s32 lxr_menu_accel(s32 knob)
 	return knob == 1 && !m_edit ? 1 : 4;
 }
 
+#define M_TVOL 100                               /* a picked transient's volume, when it was 0 */
+#define M_TFREQ 25                               /* ...and its pitch (the LXR's 1 + (25 / 33.9 - 0.75): x 0.99) */
+
 /* the selected row's value by clicks: the preset's knobs first copied in, if the edits are not this preset's */
 static s32 m_change(u8 *ed, s32 pr, const Row *r, s32 clicks)
 {
@@ -148,6 +151,13 @@ static s32 m_change(u8 *ed, s32 pr, const Row *r, s32 clicks)
 	if (v == ed[1 + r->p])
 		return 0;
 	ed[1 + r->p] = (u8)v;
+	/* a sampled transient picked while TRANS VOL is at 0 (every preset's: the LXR's init kit) would not be heard:
+	 * it comes in at TRANS VOL 100, and, from TRANS PITCH 0 (a quarter speed), at its own speed (25: x 0.99) */
+	if (r->p == P_TWAVE && v >= 2 && !ed[1 + P_TVOL]) {
+		ed[1 + P_TVOL] = M_TVOL;
+		if (!ed[1 + P_TFREQ])
+			ed[1 + P_TFREQ] = M_TFREQ;
+	}
 	return 1;
 }
 

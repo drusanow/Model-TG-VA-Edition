@@ -45,7 +45,11 @@ free or open source and free to use in LXR ports. They are, by the names in its
 source: js_expClick, js_click2, 4102__patchen__atik-2-10-stereoatik,
 82279__kevoy__acoustic-kick, altemark_rs03 rimshot, neotone_drip2, pj cohen
 pedal chic, Shiftr 808 clap, Mattel kick, md 16 17, md 16 36, md 16 81
-(transient waves 2 to 13). The
+(transient waves 2 to 13). The init kit has every voice's transient
+volume and pitch at 0, so the voice menu (`lxr_menu.c`: `m_change`) sets TRANS
+VOL to 100 and TRANS PITCH from 0 to 25 (x 0.99: the sample at its own speed)
+when a sample is picked while TRANS VOL is 0; otherwise a picked sample is
+silent. The
 sine is the stock OS's table in the Cycles' SRAM (see
 [DX.md](DX.md)), read as the LXR's: its `sine_table` is in fact a negative
 cosine, which `lxr.c` keeps.
