@@ -468,6 +468,12 @@ PLAITS is after Mutable Instruments Plaits by Emilie Gillet
 - **Its algorithms** are followed engine by engine.
 - **Its tables:** `tools/gen_mi_tables.py` computes the waveshaper,
   wavefolder, FM-ratio and chord tables with Plaits' formulas.
+- **ACHORD** (machine 15) is a port of Plaits' Chords engine
+  (`chord_engine.cc`, `chord_bank.cc`, the string-machine and wavetable
+  oscillators), with fifteen of Plaits' integrated wavetables copied into
+  `tools/data/plaits_chord_waves.txt` (which carries this notice), and a
+  floating-point transcription of the engine for the tests
+  (`tests/plaits_chords_ref.py`). See [ACHORD.md](ACHORD.md).
 
 Plaits is released under the MIT licence:
 

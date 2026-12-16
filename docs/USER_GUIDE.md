@@ -532,26 +532,27 @@ Values are the LXR's own, 0 to 127 (FINE: -64 to +63). What it does:
 
 ## ACHORD
 
-*Plaits Edition only.* The fifteenth machine: a big, analogue-style chord
-machine - like the VA machine playing chords - for thick techno and IDM
-chords, with keys and progressions you set once and then just play. Pick it
-like any machine (it comes after LXR).
+*Plaits Edition only.* The fifteenth machine: **the Chords model of
+Mutable Instruments Plaits**, ported to the Cycles - a string machine / organ
+that turns into wavetable chords - with keys and progressions you set once and
+then just play. Pick it like any machine (it comes after LXR).
 
-**The sound.** Up to four notes at once, each with **two oscillators** (saw,
-saw + square, square or a moving pulse, all band-limited): OSC 2 detuned
-against OSC 1 and, if you like, an interval away (a fifth, an octave). The
-notes drift a little and sit a few cents apart; a square sub-oscillator sits
-an octave under the lowest note; then DRIVE, GRIT and a chorus in the style of
-the classic polysynths. ACHORD has **no filter of its own**: use the track's
-**Filter** and **Resonance** (on every machine), and move them with the LFOs.
-The track's Attack and Decay shape the level as on every machine.
+**The sound.** Four-note chords on five voices. Sweep goes from a
+divide-down organ and string machine (bright saws and squares, then organ
+stops) into Plaits' wavetables, voice by voice. Shape is Plaits' inversion:
+the notes climb one at a time, from two octaves under the note to three over
+it, so turning it plays the chord's inversions. Color adds a string-machine
+ensemble. A square sub-oscillator, DRIVE and GRIT are in the settings.
+ACHORD has **no filter of its own**: use the track's **Filter** and
+**Resonance** (on every machine), and move them with the LFOs. The track's
+Attack and Decay shape the level as on every machine.
 
 | knob | does |
 |---|---|
-| **Color** (DETN) | OSC 2 against OSC 1: 0 in tune, up to 40 cents apart - the thicker, wider the chord |
-| **Shape** (WAVE) | saw (0), saw + square (64), square (96), then a moving, narrowing pulse (PWM) up to 127 |
-| **Sweep** (OSC2) | the oscillators' balance: 0 OSC 1 alone, 64 both equally (the thick sound), 127 OSC 2 alone |
-| **Contour** (CHRD) | the chord: with SCALE at FREE its type - MAJ, MIN, 7, MAJ7, MIN7, M7B5, DIM, DIM7, AUG, SUS2, SUS4, 6, MIN6, ADD9, 9, MIN9; in a key its size - TRIAD, 7TH, 9TH, ADD9, SUS2, SUS4, 6TH, POWER |
+| **Color** (ENSM) | the ensemble: 0 dry, then a deeper, wetter, moving string-machine chorus |
+| **Shape** (INVR) | the inversion: 0 the whole chord two octaves down, then the notes move up one at a time (crossfaded) to three octaves up at 127; around 64 it sits near the note |
+| **Sweep** (WAVE) | the timbre: 0 to about 59 the organ and string registrations, from bright to hollow; then the wavetables come in, voice by voice, and Sweep moves through them up to 127 |
+| **Contour** (CHRD) | the chord: with SCALE at FREE Plaits' eleven - OCT, 5TH, SUS4, MIN, MIN7, MIN9, MIN11, 6/9, MAJ9, MAJ7, MAJ; in a key its size - TRIAD, 7TH, 9TH, ADD9, SUS2, SUS4, 6TH, POWER |
 
 **Pitch** and the keyboard choose the note.
 
@@ -572,14 +573,9 @@ and progression on each track.
 | **PROG** | OFF, 16 progressions, USER | a progression: I-V-vi-IV, I-vi-IV-V, vi-IV-I-V, I-IV-V-IV, ii-V-I-I, I-vi-ii-V, IV-V-iii-vi, I-iii-IV-V, I-IV-vi-V, I-V-IV-V, i-VI-III-VII, i-iv-v-i, i-VII-VI-VII, i-iv-VII-III, i-VI-iv-v, i-iv-VI-v. USER: the eight steps below |
 | **ADVANCE** | TRIG, 1 BAR, 2 BARS, 4 BARS | how the progression moves: the next chord on each trig (back to the first on the pattern's first step), or a chord a bar, two or four, with the pattern. With the sequencer stopped, a chord a trig |
 | **USER 1 .. 8** | I .. VII, END | your own progression: up to eight chords of the key, ending at the first END (by default I-V-VI-IV) |
-| **VOICING** | AUTO, CLOSE, OPEN, DROP 2, WIDE | AUTO: each chord's notes move as little as they can from the last chord's, as a keyboard player would, so progressions glide. Or a fixed shape |
-| **BASS** | OFF, -1 OCT, -2 OCT | the chord's root added an octave or two below (the upper notes then leave the root out of a big chord) |
-| **STRUM** | 0 .. 10 | the notes start one after another, low to high, 2 ms apart for each step |
+| **STRUM** | 0 .. 10 | the notes change one after another, low to high, 2 ms apart for each step |
 | **SUB** | 0 .. 10 | the sub-oscillator's level |
-| **CHORUS** | OFF, I, II, I+II | the chorus: I slow and wide, II faster, I+II a quick shimmer |
 | **DRIFT** | 0 .. 10 | how far the notes wander and sit apart (0: in tune) |
-| **OSC2 INT** | UNISON, +5TH, +1 OCT, -1 OCT, +OCT+5TH, +2 OCT | where OSC 2 sits against OSC 1 |
-| **PWM RATE** | 0 .. 10 | how fast the pulse moves when Shape is past 96 (0.15 to 3.7 Hz) |
 | **DRIVE** | 0 .. 10 | 0 clean; up from there the sound is pushed into a soft clip, thicker and grittier |
 | **GRIT** | 0 .. 10 | lo-fi: fewer bits and a lower sample rate, from a little dust to crunchy digital |
 
@@ -593,18 +589,19 @@ gives a chord of the key. With **NOTES** at **DEGREES** each pad is the next
 chord of the key, a quick way to play progressions live.
 
 Contour still picks how rich the chords are (triads, 7ths, 9ths, sus, 6ths),
-in or out of a progression.
+in or out of a progression, and Shape how they are voiced.
 
-Default sound: detuned saws (a touch of square), both oscillators, a little
-sub and drive, chorus I, voices leading. For a big techno chord: Shape 0,
-Sweep 64, Color around 60, OSC2 INT +1 OCT, a little DRIVE, and the track's
-Filter with an LFO on it. For IDM grit: +5TH, more DRIVE and some GRIT. Cost:
-about 5,700 instructions a block with OSC 1 alone, 6,700-7,000 with both
-oscillators on saws, up to about 9,400 with both on square or PWM and chorus
-I+II (a stock voice: ~7,600). Saws are the cheapest; square and PWM cost the
-most. Under heavy load the CPU Guard first drops it to 32 kHz (15-18%
-cheaper, a little less top end, no click), and only then may end one of its
-notes, as any new machine's. Details: [ACHORD.md](ACHORD.md).
+Default sound: the organ with Shape in the middle (the chord around the note),
+a little drive and drift. For lush strings: Sweep around 20, Color 60-100,
+Shape 64-80. For IDM and techno chords: Sweep past 70 (the wavetables), Shape
+moved by an LFO so the inversions climb, a little DRIVE or GRIT, and the
+track's Filter. Cost: about 3,800-6,300 instructions a block on the organ,
+5,600-8,300 on the wavetables, + 1,400 with the ensemble (a stock voice:
+~7,600; the first ACHORD cost 5,700-9,400). Under heavy load the CPU Guard
+first drops it to 32 kHz (up to a quarter cheaper on the wavetables, a little
+less top end, no click), and only then may end one of its notes, as any new
+machine's. Patterns saved with the first ACHORD load; their VOICING, BASS,
+CHORUS, OSC2 INT and PWM RATE are ignored. Details: [ACHORD.md](ACHORD.md).
 
 ## Additions for every machine
 
@@ -716,7 +713,8 @@ sounding at once, with a heavy send effect, can fill it.
      the same pitch and length; only its top end goes (above about 14-16
      kHz; PLAITS keeps up to 20 kHz), and the change is seamless, without a
      click. That saves about 28% of an LXR track, 30-44% of a VA track,
-     about 40% of PLAITS' WSHP, FM or PD, 15-18% of an ACHORD track and 14%
+     about 40% of PLAITS' WSHP, FM or PD, 7-25% of an ACHORD track (most on
+     its wavetables) and 14%
      of a DX track. It goes back to full rate when it falls silent,
      or one track a second once the load has stayed low (an ACHORD track
      waits for its next trig to go back, so a held chord stays smooth).

@@ -67,13 +67,13 @@ keeps working.
   every machine has. SETTINGS + PRESET opens its voice menu: every LXR
   setting of the voice, saved with the pattern
   ([USER_GUIDE](docs/USER_GUIDE.md#lxr), [LXR.md](docs/LXR.md)).
-- **ACHORD** (Plaits Edition), the fifteenth machine: a big analogue-style
-  chord machine for thick techno and IDM chords - four voices of two detuned
-  oscillators (OSC 2 can sit a fifth or octaves away), a sub, drive, grit, a
-  chorus, and the track's own filter for the LFOs to move - with chords that
-  fit a key, sixteen progressions or your own, voices that lead smoothly from
-  chord to chord, a bass note and strum, all on SETTINGS + PRESET and saved
-  with the pattern
+- **ACHORD** (Plaits Edition), the fifteenth machine: Mutable Instruments
+  Plaits' Chords model ported to the Cycles (MIT) - a divide-down string
+  machine and organ that morphs into wavetable chords, Plaits' eleven chords
+  and its inversions on Shape, an ensemble, a sub, drive and grit, and the
+  track's own filter for the LFOs to move - with chords that fit a key,
+  sixteen progressions or your own and a strum, all on SETTINGS + PRESET and
+  saved with the pattern
   ([USER_GUIDE](docs/USER_GUIDE.md#achord), [ACHORD.md](docs/ACHORD.md)).
 - **A trig generator** (this fork): **SETTINGS** + **TRACK** fills the
   selected track with random trigs at a chosen density, or a Euclidean

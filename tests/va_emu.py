@@ -162,6 +162,7 @@ class Emu:
         if 'sram_start' in self.sym:                      # and the code in the internal SRAM
             hs.append(self.uc.hook_add(UC_HOOK_CODE, count, begin=self.sym['sram_start'],
                                        end=self.sym['sram_end']))
+        self.uc.ctl_flush_tb()                            # (code translated before the hooks would skip them)
         self.run(start, stop, regs, stack)
         for h in hs:
             self.uc.hook_del(h)

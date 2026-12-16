@@ -1,6 +1,7 @@
 | ============================================================================
-| ACHORD (machine 14): the glue between the voice loop / the pages and
-| src/achord/achord.c (built into src/lxr/lxr_gen.s with lxr.c). MIT.
+| ACHORD (machine 14, Plaits' chord engine): the glue between the voice loop /
+| the pages and src/achord/achord.c (built into src/lxr/lxr_gen.s with
+| lxr.c). MIT.
 |
 | ac_params_g: va_pre's branch for machine 14 (d2 = track, a2 = trackData):
 |   ac_params(track, trackData, settings), the settings being the track's
@@ -125,12 +126,12 @@ ac_swap:
     .long 4144, s_ach, s_acc, s_achs, 0x40129ac2, 0x4012996f, 0x401299d9
     .long -1,0,0,0,0,0,0
 s_acc:   .asciz "ACHORD"
-s_acb:   .asciz "Detune"
-s_acbs:  .asciz "DETN"
-s_acw:   .asciz "Wave"
-s_acws:  .asciz "WAVE"
-s_acf:   .asciz "Osc 2"
-s_acfs:  .asciz "OSC2"
+s_acb:   .asciz "Ensemble"
+s_acbs:  .asciz "ENSM"
+s_acw:   .asciz "Inversion"
+s_acws:  .asciz "INVR"
+s_acf:   .asciz "Wave"
+s_acfs:  .asciz "WAVE"
 s_ach:   .asciz "Chord"
 s_achs:  .asciz "CHRD"
     .align 2
