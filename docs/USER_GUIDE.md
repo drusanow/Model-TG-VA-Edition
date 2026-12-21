@@ -215,6 +215,10 @@ Hold **SETTINGS** + **RETRIG** for the retrig page.
 - **Pads** choose which tracks are repeated (all lit at first).
 - **RETRIG** row: **Momentary** (while held; the newest held key wins) or
   **Latch** (a press starts or switches, the same key again stops).
+  If the playing pattern changes while this page stays open, **Momentary**
+  releases repeats held over from the previous pattern. Press a trig again
+  to repeat the new pattern. A new press on the change still counts.
+  **Latch** keeps repeating while the page stays open.
 - **FX RETURNS** row: whether the delay and reverb returns repeat too.
 - Turn **DATA** to move between the rows and press it to change one.
 - Return on this page **resets** the master FX and a latched repeat.
