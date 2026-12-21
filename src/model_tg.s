@@ -12435,6 +12435,9 @@ rgo_h:
     clrl    rtg_row
     clrl    rtg_edit
     clrl    rtg_pat
+    clrl    rtg_seq               | held array is empty at page entry
+    clrl    rtg_prev_seq
+    clrl    rtg_floor
     movel   CUR_PAT,%d0
     movel   %d0,rtg_pat0
     clrl    mfx_mt                | the master FX carry on as they were: they
@@ -12543,7 +12546,7 @@ rtg_want:
 rgw_mom:
     lea.l   %sp@(-12),%sp
     moveml  %d2-%d4,%sp@
-    moveq   #0,%d4                | the newest press so far
+    movel   rtg_floor,%d4         | ignore presses from the previous pattern
     moveq   #0,%d1
     lea.l   rtg_held,%a0
 rgw_l:
@@ -12588,6 +12591,7 @@ rga_w:
     orl     %a0@+,%d7
     subql   #1,%d0
     bpls    rga_w
+    movel   %d7,%d6               | only repeats can block a division change
     lea.l   mfx_wet,%a0           | ...or a master FX still fading out
     moveq   #11,%d0
 rga_wm:
@@ -12603,6 +12607,18 @@ rga_wm:
     clrl    rtg_lv
     braw    rga_out
 rga_on:
+    | Supermodel-style cancellation at pattern boundaries, Momentary only.
+    | Use the last observed sequence so a new press on the downbeat survives.
+    | The UI owns rtg_held. Never clear its array from the audio interrupt.
+    movel   CUR_PAT,%d0
+    cmpl    rtg_pat0,%d0
+    beqs    rga_same_pat
+    movel   %d0,rtg_pat0
+    movel   rtg_prev_seq,%d0
+    movel   %d0,rtg_floor
+rga_same_pat:
+    movel   rtg_seq,%d0
+    movel   %d0,rtg_prev_seq
     bsr     rtg_want
     movel   %d0,%d3               | the step asked for
     movel   %d3,rtg_des
@@ -12610,8 +12626,8 @@ rga_on:
     beqs    rga_inst
     cmpl    rtg_act,%d3
     beqw    rga_blk                | the same repeat
-    tstl    %d7
-    bnew    rga_blk                | fade the old one out first
+    tstl    %d6
+    bnew    rga_blk                | wait for repeat fades only, never master FX
 rga_inst:
     clrl    rtg_lv                | install the one asked for
     movel   %d3,rtg_act
@@ -12742,7 +12758,15 @@ rga_tt:
     bsr     mfx_stream
     lea.l   sx_on,%a0
     tstl    %a0@(0,%d2:l:4)
-    beqs    rga_ns
+    bnes    rga_side
+    | No side stream will run this block. Retire its stale wet levels.
+    | A vanished stereo voice must not keep the whole repeat engine busy.
+    lea.l   rtg_wet+24,%a0
+    clrl    %a0@(0,%d2:l:4)
+    lea.l   mfx_wet+24,%a0
+    clrl    %a0@(0,%d2:l:4)
+    bras    rga_ns
+rga_side:
     movel   %d2,%d0
     lsll    #7,%d0
     addil   #sx_side,%d0
@@ -14616,7 +14640,7 @@ rtg_divs:      .long RTG_QN/16, RTG_QN/12, RTG_QN/8, RTG_QN/6, RTG_QN/4, RTG_QN/
                .long RTG_QN*2, RTG_QN*8/3, RTG_QN*3, RTG_QN*4
 rtg_on:        .long 0            | the page is up
 rtg_pat:       .long 0            | Pattern is held (trig keys pass through)
-rtg_pat0:      .long 0            | the pattern the page opened on
+rtg_pat0:      .long 0            | most recently observed playing pattern
 rtg_topv:      .long 0            | the page's own entry at the top of the stack
 rtg_sel:       .long 0x3f         | tracks it acts on, bit n = track n
 rtg_latch:     .long 0            | 0 Momentary, 1 Latch
@@ -14637,6 +14661,8 @@ rtg_pstep:     .long 0
 rtg_wet:       .space 4*RTG_NS    | per stream: repeat vs live, Q16
 rtg_pos:       .space 128         | this block: the slice position per sample
 rtg_env:       .space 128         | ...and the fade there, Q16
+rtg_floor:     .long 0            | Momentary ignores older presses through this ID
+rtg_prev_seq:  .long 0            | newest ID seen at the previous block boundary
 
 | ---- System: CPU and RAM on a page of their own -----------------------------
 | A row after Transfer in Device Config opens a full-screen page - the
